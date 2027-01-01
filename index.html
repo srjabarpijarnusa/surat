@@ -1,0 +1,2464 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Arsip & Tanda Tangan QR Barcode Surat Digital + Logo</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- QRCode Generator Library (Supports Error Correction Level H matrix access) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+        			<img style="display: block;margin: left-side;cursor: zoom-in;background-color: hsl(0, 0%, 100%);transition: background-color 300ms;" src="https://pijarnusa.id/wp-content/uploads/2023/10/logo-pijarnusa-1500x445.png" width="200" height="50">
+	<style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .dropzone-active {
+            border-color: #2563eb !important;
+            background-color: #eff6ff !important;
+        }
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-modal {
+            animation: fadeInScale 0.2s ease-out forwards;
+        }
+        /* Pola latar belakang halus untuk area pratinjau stiker QR */
+        .checker-bg {
+            background-color: #f8fafc;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- ========================================================================
+         HALAMAN VERIFIKASI & PEMBUKA SURAT RESMI (Aktif saat URL ?surat=<id>)
+         ======================================================================== -->
+    <div id="dedicatedViewer" class="hidden min-h-screen flex-col bg-slate-100 text-slate-800">
+        <!-- Top Bar Resmi Halaman Verifikasi -->
+        <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <button id="btnBackToDashboard" type="button"
+                        class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        <span>Dashboard Arsip</span>
+                    </button>
+                    <div class="h-5 w-px bg-slate-700 hidden sm:block"></div>
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-400 flex items-center justify-center">
+                            <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold tracking-wide uppercase text-emerald-400">Portal Verifikasi Dokumen Elektronik</p>
+                            <p id="viewerHeaderId" class="text-[11px] text-slate-400 font-mono">ID: -</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button id="viewerCopyLinkBtn" type="button"
+                        class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>Salin Link</span>
+                    </button>
+                    <button id="viewerDownloadBtn" type="button"
+                        class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-blue-600/25 transition">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Download Surat Asli</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Konten Utama Verifikasi & Preview Dokumen -->
+        <main id="viewerMainContainer" class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 space-y-6">
+            <!-- State Memuat / Tidak Ditemukan / Kartu Sertifikat Valid -->
+            <div id="viewerCertificateCard"></div>
+
+            <!-- Area Pratinjau Langsung File Surat -->
+            <div id="viewerDocumentSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden">
+                <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i>
+                        <h3 class="text-sm font-bold text-slate-800">Pratinjau Dokumen Surat Resmi</h3>
+                        <span id="viewerFileMetaLabel" class="text-xs text-slate-500"></span>
+                    </div>
+                    <button id="viewerOpenRawBtn" type="button"
+                        class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                        <span>Buka File Murni</span>
+                    </button>
+                </div>
+                <div id="viewerBody" class="p-4 sm:p-6 bg-slate-100/80 min-h-[65vh] flex items-center justify-center"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ========================================================================
+         DASHBOARD UTAMA E-ARSIP & QR BARCODE TANDA TANGAN + LOGO
+         ======================================================================== -->
+    <div id="mainApp" class="flex-1 flex flex-col">
+        <!-- Header Navigasi Utama -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 flex items-center justify-center text-white shadow-md shadow-blue-600/20">
+                        <i data-lucide="qr-code" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">E-Arsip & QR Tanda Tangan + Logo</h1>
+                            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">QR Level-H</span>
+                        </div>
+                        <p class="text-xs text-slate-500">Upload Surat, Buat Barcode TTD Berlogo Instansi & Halaman Web Verifikasi</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button id="btnLoadSampleTop" type="button"
+                        class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-amber-600"></i>
+                        <span>Muat Contoh Surat + Logo</span>
+                    </button>
+
+                    <div id="connectionStatus" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-slate-600">
+                        <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span id="statusText">Menghubungkan...</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Konten Utama -->
+        <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1">
+
+            <!-- Kartu Statistik Ringkas -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-6 sm:mb-8">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="files" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">Total Dokumen</p>
+                        <p id="statTotal" class="text-xl font-extrabold text-slate-900">0</p>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="badge-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">QR TTD Berlogo</p>
+                        <p id="statSigned" class="text-xl font-extrabold text-slate-900">0</p>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="award" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">SK & Surat Tugas</p>
+                        <p id="statSkTugas" class="text-xl font-extrabold text-slate-900">0</p>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="hard-drive" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">Kapasitas Arsip</p>
+                        <p id="statSize" class="text-lg sm:text-xl font-extrabold text-slate-900">0 KB</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+
+                <!-- ==========================================================
+                     KOLOM KIRI (5 Kolom): FORM UPLOAD SURAT + KONFIGURASI QR & LOGO
+                     ========================================================== -->
+                <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
+                                <i data-lucide="file-plus-2" class="w-4 h-4 text-blue-300"></i>
+                            </div>
+                            <div>
+                                <h2 class="font-bold text-sm sm:text-base">Upload Surat & Buat QR TTD</h2>
+                                <p class="text-[11px] text-slate-300">Otomatis terbit link verifikasi & stiker QR berlogo</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form id="uploadForm" class="p-5 space-y-4">
+                        <!-- 1. Area Drag & Drop File Surat -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                1. File Dokumen Surat <span class="text-rose-500">*</span>
+                            </label>
+                            <div id="dropzone" class="relative border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-4 text-center cursor-pointer transition bg-slate-50/70 hover:bg-blue-50/30 group">
+                                <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx" class="hidden">
+
+                                <div id="dropzoneEmpty" class="space-y-1.5 py-1">
+                                    <div class="w-11 h-11 rounded-2xl bg-white shadow-sm border border-slate-200 flex items-center justify-center mx-auto text-blue-600 group-hover:scale-105 transition">
+                                        <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                                    </div>
+                                    <p class="text-xs sm:text-sm font-semibold text-slate-700">
+                                        Klik pilih file atau <span class="text-blue-600 underline">tarik dokumen ke sini</span>
+                                    </p>
+                                    <p class="text-[11px] text-slate-500">
+                                        Mendukung PDF, JPG/PNG/WebP, TXT, DOC/DOCX (Maks. 25 MB)
+                                    </p>
+                                </div>
+
+                                <div id="dropzoneSelected" class="hidden text-left">
+                                    <div class="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-blue-200 shadow-sm">
+                                        <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                                            <i data-lucide="file-check-2" class="w-5 h-5"></i>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <p id="selectedFileName" class="text-xs sm:text-sm font-bold text-slate-800 truncate">dokumen.pdf</p>
+                                            <p id="selectedFileSize" class="text-[11px] text-slate-500">0 KB</p>
+                                        </div>
+                                        <button type="button" id="removeSelectedFile" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Ganti File">
+                                            <i data-lucide="x" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                    <p id="storageModeHint" class="text-[11px] text-slate-500 mt-1.5 flex items-center gap-1.5"></p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. Metadata Surat -->
+                        <div class="space-y-3 pt-1 border-t border-slate-100">
+                            <p class="text-xs font-bold text-slate-700 uppercase tracking-wider">2. Informasi & Penandatangan Surat</p>
+
+                            <div>
+                                <label for="judulSurat" class="block text-xs font-semibold text-slate-600 mb-1">Perihal / Judul Surat <span class="text-rose-500">*</span></label>
+                                <input type="text" id="judulSurat" required placeholder="Contoh: Surat Keputusan Penetapan Tim Transformasi Digital"
+                                    class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600">
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="nomorSurat" class="block text-xs font-semibold text-slate-600 mb-1">Nomor Surat <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="nomorSurat" required placeholder="005/SK-DIG/I/2027"
+                                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600">
+                                </div>
+                                <div>
+                                    <label for="tanggalSurat" class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Surat <span class="text-rose-500">*</span></label>
+                                    <input type="date" id="tanggalSurat" required
+                                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="kategoriSurat" class="block text-xs font-semibold text-slate-600 mb-1">Kategori Surat <span class="text-rose-500">*</span></label>
+                                <select id="kategoriSurat" required
+                                    class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600">
+                                    <option value="Surat Keputusan">Surat Keputusan</option>
+                                    <option value="Surat Tugas">Surat Tugas</option>
+                                    <option value="Surat Edaran">Surat Edaran</option>
+                                    <option value="Surat Undangan">Surat Undangan</option>
+                                    <option value="Surat Keterangan">Surat Keterangan</option>
+                                    <option value="Umum">Umum</option>
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="namaPenandatangan" class="block text-xs font-semibold text-slate-600 mb-1">Nama Penandatangan <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="namaPenandatangan" required placeholder="Dr. H. Budi Santoso, M.Si"
+                                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600">
+                                </div>
+                                <div>
+                                    <label for="jabatanPenandatangan" class="block text-xs font-semibold text-slate-600 mb-1">Jabatan Penandatangan <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="jabatanPenandatangan" required placeholder="Kepala Dinas Komunikasi"
+                                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3. Pengaturan Logo Tengah QR Code Tanda Tangan -->
+                        <div class="space-y-3 pt-2 border-t border-slate-100">
+                            <div class="flex items-center justify-between">
+                                <p class="text-xs font-bold text-slate-700 uppercase tracking-wider">3. Logo Tengah Barcode / QR TTD</p>
+                                <span class="text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">Bisa Diubah Kapan Saja</span>
+                            </div>
+
+                            <!-- Pilihan Preset Logo Bawaan atau Upload Kustom -->
+                            <div class="grid grid-cols-4 gap-2" id="formPresetSelector">
+                                <button type="button" data-preset="instansi"
+                                    class="preset-btn active-preset p-2 rounded-xl border-2 border-blue-600 bg-blue-50/60 flex flex-col items-center gap-1 text-center transition">
+                                    <img id="thumbPresetInstansi" alt="Instansi" class="w-7 h-7 object-contain">
+                                    <span class="text-[10px] font-bold text-slate-700 leading-tight">Instansi</span>
+                                </button>
+                                <button type="button" data-preset="verified"
+                                    class="preset-btn p-2 rounded-xl border border-slate-200 hover:border-slate-300 bg-white flex flex-col items-center gap-1 text-center transition">
+                                    <img id="thumbPresetVerified" alt="Perisai" class="w-7 h-7 object-contain">
+                                    <span class="text-[10px] font-semibold text-slate-600 leading-tight">Perisai Sah</span>
+                                </button>
+                                <button type="button" data-preset="seal"
+                                    class="preset-btn p-2 rounded-xl border border-slate-200 hover:border-slate-300 bg-white flex flex-col items-center gap-1 text-center transition">
+                                    <img id="thumbPresetSeal" alt="Segel" class="w-7 h-7 object-contain">
+                                    <span class="text-[10px] font-semibold text-slate-600 leading-tight">Segel Resmi</span>
+                                </button>
+                                <button type="button" data-preset="none"
+                                    class="preset-btn p-2 rounded-xl border border-slate-200 hover:border-slate-300 bg-white flex flex-col items-center justify-center gap-1 text-center transition">
+                                    <div class="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400">
+                                        <i data-lucide="ban" class="w-4 h-4"></i>
+                                    </div>
+                                    <span class="text-[10px] font-semibold text-slate-600 leading-tight">Tanpa Logo</span>
+                                </button>
+                            </div>
+
+                            <!-- Upload Logo Instansi Sendiri -->
+                            <div class="flex items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div id="formCustomLogoPreviewBox" class="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
+                                        <i data-lucide="image-plus" class="w-4 h-4 text-slate-400"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p id="formLogoStatusLabel" class="text-xs font-semibold text-slate-700 truncate">Menggunakan Preset: Lambang Instansi</p>
+                                        <p class="text-[10px] text-slate-500">Atau unggah logo PNG/JPG/SVG sendiri</p>
+                                    </div>
+                                </div>
+                                <label class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-blue-700 border border-slate-300 text-xs font-bold cursor-pointer shrink-0 transition shadow-sm">
+                                    <span>Upload Logo</span>
+                                    <input type="file" id="formLogoInput" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden">
+                                </label>
+                            </div>
+
+                            <!-- Warna QR & Bentuk Bingkai Logo -->
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label for="formQrColor" class="block text-[11px] font-semibold text-slate-600 mb-1">Warna QR Code</label>
+                                    <select id="formQrColor" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-medium">
+                                        <option value="#0f172a">Hitam Klasik</option>
+                                        <option value="#1e3a8a" selected>Biru Navy Resmi</option>
+                                        <option value="#065f46">Hijau Emerald</option>
+                                        <option value="#7f1d1d">Merah Maroon</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="formLogoShape" class="block text-[11px] font-semibold text-slate-600 mb-1">Bingkai Logo Tengah</label>
+                                    <select id="formLogoShape" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-medium">
+                                        <option value="rounded">Persegi Membulat</option>
+                                        <option value="circle">Lingkaran Resmi</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div id="uploadProgressBox" class="hidden space-y-1.5">
+                            <div class="flex justify-between text-xs font-semibold text-slate-600">
+                                <span id="uploadProgressText">Menyimpan dokumen & membuat QR...</span>
+                                <span id="uploadProgressPercent">0%</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div id="uploadProgressBar" class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Tombol Simpan -->
+                        <button type="submit" id="btnSubmitUpload"
+                            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition disabled:opacity-60">
+                            <i data-lucide="qr-code" class="w-4 h-4"></i>
+                            <span>Simpan Surat & Terbitkan QR Tanda Tangan</span>
+                        </button>
+                    </form>
+                </section>
+
+                <!-- ==========================================================
+                     KOLOM KANAN (7 Kolom): PENCARIAN, FILTER & DAFTAR ARSIP SURAT
+                     ========================================================== -->
+                <section class="lg:col-span-7 space-y-4">
+                    <!-- Filter & Pencarian -->
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="searchInput" placeholder="Cari nomor surat, perihal, penandatangan, atau file..."
+                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition">
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <select id="filterKategori"
+                                class="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+                                <option value="Semua">Semua Kategori</option>
+                                <option value="Surat Keputusan">Surat Keputusan</option>
+                                <option value="Surat Tugas">Surat Tugas</option>
+                                <option value="Surat Edaran">Surat Edaran</option>
+                                <option value="Surat Undangan">Surat Undangan</option>
+                                <option value="Surat Keterangan">Surat Keterangan</option>
+                                <option value="Umum">Umum</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Daftar Kartu Arsip Surat -->
+                    <div id="lettersContainer" class="space-y-4">
+                        <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+                            <div class="w-9 h-9 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                            <p class="text-sm text-slate-500">Memuat daftar arsip & QR tanda tangan...</p>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="bg-white border-t border-slate-200 mt-12 py-5">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+                <p>E-Arsip & Tanda Tangan QR Barcode Surat Digital + Logo &bull; Error Correction Level H (30% Recovery)</p>
+                <p id="footerUserId" class="font-mono text-[11px] text-slate-400"></p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ========================================================================
+         MODAL KUSTOMISASI & DOWNLOAD QR CODE TANDA TANGAN + LOGO (STUDIO QR)
+         ======================================================================== -->
+    <div id="qrStudioModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+        <div class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-modal my-auto">
+            <!-- Header Studio QR -->
+            <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 text-blue-300 flex items-center justify-center shrink-0">
+                        <i data-lucide="qr-code" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="font-bold text-sm sm:text-base truncate">Studio Barcode / QR Tanda Tangan + Logo</h3>
+                        <p id="qrModalSubtitle" class="text-xs text-slate-400 truncate">Kustomisasi & Unduh PNG Resolusi Tinggi Siap Tempel</p>
+                    </div>
+                </div>
+                <button id="closeQrStudioModal" type="button" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Body Studio QR: Kiri Preview Canvas, Kanan Kontrol Kustomisasi -->
+            <div class="grid grid-cols-1 md:grid-cols-12">
+                <!-- Area Preview Canvas Kualitas Tinggi -->
+                <div class="md:col-span-6 checker-bg p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-200">
+                    <div class="bg-white p-3 rounded-2xl shadow-lg border border-slate-200/90 max-w-full flex items-center justify-center">
+                        <canvas id="qrStudioCanvas" class="max-w-full h-auto rounded-xl" style="max-height: 330px;"></canvas>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-3 text-center max-w-xs">
+                        QR Code Level-H (High) tetap aman dipindai kamera HP meskipun memiliki logo instansi di tengah.
+                    </p>
+
+                    <!-- Kotak Link Verifikasi di bawah Canvas -->
+                    <div class="w-full mt-4 bg-white p-2.5 rounded-xl border border-slate-200 flex items-center gap-2 shadow-sm">
+                        <i data-lucide="link-2" class="w-4 h-4 text-blue-600 shrink-0"></i>
+                        <input id="qrStudioLinkInput" type="text" readonly class="flex-1 min-w-0 text-[11px] font-mono text-slate-600 bg-transparent focus:outline-none">
+                        <button id="qrStudioCopyLinkBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 text-xs font-semibold transition shrink-0">
+                            Salin
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Panel Kontrol Kustomisasi -->
+                <div class="md:col-span-6 p-5 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+                    <!-- Mode Tampilan Stiker -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mode Tampilan Output PNG</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" id="modeBtnCard"
+                                class="px-3 py-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-800 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="credit-card" class="w-4 h-4"></i>
+                                <span>Kartu Stiker TTD</span>
+                            </button>
+                            <button type="button" id="modeBtnQrOnly"
+                                class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="Maximize" class="w-4 h-4"></i>
+                                <span>QR + Logo Saja</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Pilih / Ganti Logo Tengah -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Logo Tengah QR</label>
+                            <label class="text-xs font-bold text-blue-600 hover:text-blue-700 cursor-pointer flex items-center gap-1">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                <span>Unggah Logo Baru</span>
+                                <input type="file" id="studioLogoUpload" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden">
+                            </label>
+                        </div>
+                        <div class="grid grid-cols-4 gap-2" id="studioPresetContainer">
+                            <button type="button" data-studio-preset="instansi" class="p-2 rounded-xl border border-slate-200 hover:border-blue-400 flex flex-col items-center gap-1">
+                                <img id="studioThumbInstansi" alt="Instansi" class="w-6 h-6 object-contain">
+                                <span class="text-[10px] font-semibold">Instansi</span>
+                            </button>
+                            <button type="button" data-studio-preset="verified" class="p-2 rounded-xl border border-slate-200 hover:border-blue-400 flex flex-col items-center gap-1">
+                                <img id="studioThumbVerified" alt="Perisai" class="w-6 h-6 object-contain">
+                                <span class="text-[10px] font-semibold">Perisai</span>
+                            </button>
+                            <button type="button" data-studio-preset="seal" class="p-2 rounded-xl border border-slate-200 hover:border-blue-400 flex flex-col items-center gap-1">
+                                <img id="studioThumbSeal" alt="Segel" class="w-6 h-6 object-contain">
+                                <span class="text-[10px] font-semibold">Segel</span>
+                            </button>
+                            <button type="button" data-studio-preset="none" class="p-2 rounded-xl border border-slate-200 hover:border-blue-400 flex flex-col items-center justify-center gap-1">
+                                <i data-lucide="ban" class="w-5 h-5 text-slate-400"></i>
+                                <span class="text-[10px] font-semibold">Tanpa Logo</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Ukuran Logo, Bentuk Bingkai, & Warna QR -->
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div>
+                            <label for="studioLogoSize" class="block text-[11px] font-semibold text-slate-600 mb-1">Ukuran Logo</label>
+                            <select id="studioLogoSize" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white font-medium">
+                                <option value="0.17">Kecil (17%)</option>
+                                <option value="0.22" selected>Sedang (22%)</option>
+                                <option value="0.26">Besar (26%)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="studioLogoShape" class="block text-[11px] font-semibold text-slate-600 mb-1">Bingkai Logo</label>
+                            <select id="studioLogoShape" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white font-medium">
+                                <option value="rounded">Persegi Bulat</option>
+                                <option value="circle">Lingkaran</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="studioQrColor" class="block text-[11px] font-semibold text-slate-600 mb-1">Warna QR</label>
+                            <select id="studioQrColor" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white font-medium">
+                                <option value="#0f172a">Hitam Klasik</option>
+                                <option value="#1e3a8a">Biru Navy</option>
+                                <option value="#065f46">Hijau Emerald</option>
+                                <option value="#7f1d1d">Merah Maroon</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Label Teks Kustom Stiker TTD -->
+                    <div id="studioLabelGroup">
+                        <label for="studioCustomLabel" class="block text-[11px] font-semibold text-slate-600 mb-1">Label Header Stiker Tanda Tangan</label>
+                        <input type="text" id="studioCustomLabel" value="DITANDATANGANI SECARA ELEKTRONIK"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600">
+                    </div>
+
+                    <!-- Tombol Simpan Perubahan Desain & Aksi Ekspor -->
+                    <div class="pt-3 border-t border-slate-200 space-y-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button type="button" id="btnDownloadQrPng"
+                                class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                <span>Download PNG QR</span>
+                            </button>
+                            <button type="button" id="btnPrintQrSticker"
+                                class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition">
+                                <i data-lucide="printer" class="w-4 h-4"></i>
+                                <span>Cetak Stiker TTD</span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                            <button type="button" id="btnSaveQrSettings"
+                                class="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                                <span>Simpan Desain Logo ke Surat Ini</span>
+                            </button>
+                            <button type="button" id="btnSimulateScanQr"
+                                class="py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+                                <span>Simulasi Scan QR</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         MODAL PREVIEW FILE SURAT
+         ======================================================================== -->
+    <div id="previewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 backdrop-blur-sm p-3 sm:p-6">
+        <div class="bg-white w-full max-w-5xl h-[90vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-modal">
+            <div class="px-4 sm:px-6 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="file-text" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="modalTitle" class="font-bold text-slate-900 text-sm sm:text-base truncate">Judul Surat</h3>
+                        <p id="modalSubtitle" class="text-xs text-slate-500 truncate">-</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="modalVerifyPageBtn" type="button"
+                        class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 transition">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Halaman Verifikasi Web</span>
+                    </button>
+                    <button id="modalDownloadBtn" type="button"
+                        class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Download</span>
+                    </button>
+                    <button id="closePreviewModal" type="button"
+                        class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="modalPreviewContent" class="flex-1 bg-slate-100 overflow-auto flex items-center justify-center p-3 sm:p-5"></div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         MODAL KONFIRMASI HAPUS ARSIP (Tanpa confirm() browser)
+         ======================================================================== -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 p-6 animate-modal">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mb-4">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">Hapus Arsip & Cabut QR Tanda Tangan?</h3>
+            <p id="deleteModalDesc" class="text-sm text-slate-600 mt-1.5"></p>
+            <div class="flex items-center justify-end gap-2.5 mt-6">
+                <button id="cancelDeleteBtn" type="button"
+                    class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
+                    Batal
+                </button>
+                <button id="confirmDeleteBtn" type="button"
+                    class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+                    <i data-lucide="trash" class="w-4 h-4"></i>
+                    <span>Ya, Hapus Permanen</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Container Notifikasi Toast -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ========================================================================
+         SCRIPT UTAMA: FIREBASE, INDEXEDDB, QR ENGINE + LOGO CANVAS, & VERIFIKASI
+         ======================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ----------------------------------------------------------------------
+        // 1. KONSTANTA & PRESET LOGO SVG RESMI (Data URI SVG Tajam Tanpa URL Luar)
+        // ----------------------------------------------------------------------
+        const MAX_FIRESTORE_RAW_BYTES = 680 * 1024; // ~680 KB raw agar aman beserta data logo di bawah batas 1MB Firestore
+        const MAX_TOTAL_FILE_BYTES = 25 * 1024 * 1024; // 25 MB via IndexedDB
+        const IDB_NAME = "EArsipQrLogoLocalDB";
+        const IDB_STORE = "large_files";
+
+        // Preset Logo SVG Vektor Tajam (Instansi Emas, Perisai Verifikasi Biru, Segel Dokumen Emerald)
+        const PRESET_LOGOS = {
+            instansi: "data:image/svg+xml;utf8," + encodeURIComponent(`
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+                    <defs>
+                        <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#1e3a8a"/>
+                            <stop offset="100%" stop-color="#0f172a"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="120" height="120" rx="26" fill="url(#g1)"/>
+                    <polygon points="60,16 72,38 97,41 78,59 83,84 60,72 37,84 42,59 23,41 48,38" fill="#fbbf24" stroke="#fef3c7" stroke-width="3"/>
+                    <circle cx="60" cy="54" r="13" fill="#1e3a8a"/>
+                    <path d="M53 54 l5 5 l10 -10" stroke="#fbbf24" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="28" y="93" width="64" height="8" rx="4" fill="#fbbf24"/>
+                </svg>
+            `),
+            verified: "data:image/svg+xml;utf8," + encodeURIComponent(`
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+                    <rect width="120" height="120" rx="26" fill="#eff6ff"/>
+                    <path d="M60 16 L96 30 V58 C96 82 80 99 60 106 C40 99 24 82 24 58 V30 L60 16 Z" fill="#2563eb"/>
+                    <path d="M44 60 L55 71 L78 47" stroke="#ffffff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            `),
+            seal: "data:image/svg+xml;utf8," + encodeURIComponent(`
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+                    <rect width="120" height="120" rx="26" fill="#ecfdf5"/>
+                    <circle cx="60" cy="60" r="42" fill="#059669" stroke="#a7f3d0" stroke-width="4"/>
+                    <circle cx="60" cy="60" r="32" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="5,4"/>
+                    <path d="M45 60 L55 70 L76 49" stroke="#ffffff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            `),
+            none: null
+        };
+
+        // State Aplikasi
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let useCloudFirestore = false;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'e-arsip-qr-logo-app';
+
+        let lettersList = [];
+        let selectedFile = null;
+        let activeObjectUrls = [];
+        let pendingDeleteId = null;
+
+        // State Logo pada Form Upload
+        let formLogoPreset = "instansi";
+        let formCustomLogoDataUrl = null;
+
+        // State Modal Studio QR
+        let activeStudioLetter = null;
+        let studioConfig = {
+            mode: "card", // 'card' | 'qronly'
+            logoPreset: "instansi",
+            customLogoData: null,
+            logoSizeRatio: 0.22,
+            logoShape: "rounded",
+            qrColor: "#1e3a8a",
+            customLabel: "DITANDATANGANI SECARA ELEKTRONIK"
+        };
+
+        // ----------------------------------------------------------------------
+        // 2. INDEXED-DB HELPER (Penyimpanan File Besar & Mode Offline)
+        // ----------------------------------------------------------------------
+        function openLocalDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(IDB_NAME, 2);
+                req.onupgradeneeded = (e) => {
+                    const idb = e.target.result;
+                    if (!idb.objectStoreNames.contains(IDB_STORE)) {
+                        idb.createObjectStore(IDB_STORE, { keyPath: "id" });
+                    }
+                    if (!idb.objectStoreNames.contains("offline_metadata")) {
+                        idb.createObjectStore("offline_metadata", { keyPath: "id" });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function saveBlobToIndexedDB(id, blob, fileName, mimeType) {
+            const idb = await openLocalDB();
+            return new Promise((resolve, reject) => {
+                const tx = idb.transaction(IDB_STORE, "readwrite");
+                tx.objectStore(IDB_STORE).put({ id, blob, fileName, mimeType, savedAt: Date.now() });
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        async function getBlobFromIndexedDB(id) {
+            const idb = await openLocalDB();
+            return new Promise((resolve, reject) => {
+                const tx = idb.transaction(IDB_STORE, "readonly");
+                const req = tx.objectStore(IDB_STORE).get(id);
+                req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function deleteBlobFromIndexedDB(id) {
+            try {
+                const idb = await openLocalDB();
+                const tx = idb.transaction(IDB_STORE, "readwrite");
+                tx.objectStore(IDB_STORE).delete(id);
+            } catch (e) {
+                console.warn("Gagal hapus blob lokal:", e);
+            }
+        }
+
+        async function saveOfflineMetadata(letterObj) {
+            const idb = await openLocalDB();
+            return new Promise((resolve, reject) => {
+                const tx = idb.transaction("offline_metadata", "readwrite");
+                tx.objectStore("offline_metadata").put(letterObj);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        async function getAllOfflineMetadata() {
+            const idb = await openLocalDB();
+            return new Promise((resolve, reject) => {
+                const tx = idb.transaction("offline_metadata", "readonly");
+                const req = tx.objectStore("offline_metadata").getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function deleteOfflineMetadata(id) {
+            const idb = await openLocalDB();
+            return new Promise((resolve, reject) => {
+                const tx = idb.transaction("offline_metadata", "readwrite");
+                tx.objectStore("offline_metadata").delete(id);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        // ----------------------------------------------------------------------
+        // 3. UTILITAS UMUM & PEMampatan Gambar Logo
+        // ----------------------------------------------------------------------
+        function formatBytes(bytes) {
+            if (!bytes || bytes === 0) return '0 KB';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function formatTanggalIndo(dateInput) {
+            if (!dateInput) return '-';
+            const d = new Date(dateInput);
+            if (isNaN(d.getTime())) return String(dateInput);
+            return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function fileToDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = (e) => reject(e);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function dataURLToBlob(dataURL) {
+            const parts = dataURL.split(',');
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+            const bstr = atob(parts[1]);
+            let n = bstr.length;
+            const u8arr = new Uint8Array(n);
+            while (n--) u8arr[n] = bstr.charCodeAt(n);
+            return new Blob([u8arr], { type: mime });
+        }
+
+        // Perkecil logo unggahan pengguna menjadi maks 220x220 PNG transparan agar tajam namun ringan di Firestore
+        function resizeLogoImageFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxDim = 220;
+                        let w = img.width || 200;
+                        let h = img.height || 200;
+                        if (w > maxDim || h > maxDim) {
+                            if (w > h) {
+                                h = Math.round((h * maxDim) / w);
+                                w = maxDim;
+                            } else {
+                                w = Math.round((w * maxDim) / h);
+                                h = maxDim;
+                            }
+                        }
+                        const c = document.createElement("canvas");
+                        c.width = w;
+                        c.height = h;
+                        const ctx = c.getContext("2d");
+                        ctx.clearRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(c.toDataURL("image/png", 0.92));
+                    };
+                    img.onerror = reject;
+                    img.src = ev.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function loadImageElement(src) {
+            return new Promise((resolve) => {
+                if (!src) return resolve(null);
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = src;
+            });
+        }
+
+        function detectMimeType(fileName, fallbackMime) {
+            if (fallbackMime && fallbackMime !== '') return fallbackMime;
+            const ext = (fileName.split('.').pop() || '').toLowerCase();
+            const map = {
+                'pdf': 'application/pdf',
+                'jpg': 'image/jpeg',
+                'jpeg': 'image/jpeg',
+                'png': 'image/png',
+                'webp': 'image/webp',
+                'txt': 'text/plain',
+                'doc': 'application/msword',
+                'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            };
+            return map[ext] || 'application/octet-stream';
+        }
+
+        function buildLetterWebLink(letterId) {
+            try {
+                const url = new URL(window.location.href);
+                url.search = `?surat=${encodeURIComponent(letterId)}`;
+                return url.toString();
+            } catch {
+                const base = window.location.href.split('?')[0];
+                return `${base}?surat=${encodeURIComponent(letterId)}`;
+            }
+        }
+
+        function getEffectiveLogoSrc(letterOrConfig) {
+            if (!letterOrConfig) return PRESET_LOGOS.instansi;
+            if (letterOrConfig.logoPreset === "custom" && letterOrConfig.customLogoData) {
+                return letterOrConfig.customLogoData;
+            }
+            if (letterOrConfig.logoPreset === "none") {
+                return null;
+            }
+            return PRESET_LOGOS[letterOrConfig.logoPreset] || PRESET_LOGOS.instansi;
+        }
+
+        function copyToClipboard(text, msg = "Link verifikasi surat berhasil disalin!") {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try {
+                document.execCommand("copy");
+                showToast(msg, "success");
+            } catch {
+                showToast("Gagal menyalin link otomatis.", "error");
+            }
+            document.body.removeChild(ta);
+        }
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toastContainer");
+            const styles = {
+                success: "bg-emerald-600 text-white border-emerald-500",
+                error: "bg-rose-600 text-white border-rose-500",
+                info: "bg-slate-800 text-white border-slate-700"
+            };
+            const icons = { success: "check-circle-2", error: "alert-circle", info: "info" };
+            const toast = document.createElement("div");
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg border ${styles[type] || styles.info} animate-modal`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-5 h-5 shrink-0"></i>
+                <p class="text-xs sm:text-sm font-semibold flex-1">${escapeHtml(message)}</p>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons({ nodes: [toast] });
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transition = "opacity 0.25s ease";
+                setTimeout(() => toast.remove(), 260);
+            }, 3400);
+        }
+
+        function cleanupObjectUrls() {
+            activeObjectUrls.forEach(u => URL.revokeObjectURL(u));
+            activeObjectUrls = [];
+        }
+
+        async function resolveLetterBlob(letter) {
+            if (letter.storageType === 'cloud' && letter.fileData) {
+                return dataURLToBlob(letter.fileData);
+            }
+            const localBlob = await getBlobFromIndexedDB(letter.id);
+            return localBlob || null;
+        }
+
+        // ----------------------------------------------------------------------
+        // 4. MESIN GENERATOR QR CODE LEVEL-H + LOGO TENGAH (HTML5 CANVAS TAJAM)
+        // ----------------------------------------------------------------------
+        function drawRoundedRect(ctx, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.arcTo(x + w, y, x + w, y + h, radius);
+            ctx.arcTo(x + w, y + h, x, y + h, radius);
+            ctx.arcTo(x, y + h, x, y, radius);
+            ctx.arcTo(x, y, x + w, y, radius);
+            ctx.closePath();
+        }
+
+        function wrapCanvasText(ctx, text, maxWidth) {
+            const words = String(text || "").split(/\s+/);
+            const lines = [];
+            let current = "";
+            for (const word of words) {
+                const test = current ? current + " " + word : word;
+                if (ctx.measureText(test).width > maxWidth && current) {
+                    lines.push(current);
+                    current = word;
+                } else {
+                    current = test;
+                }
+            }
+            if (current) lines.push(current);
+            return lines.slice(0, 3);
+        }
+
+        /**
+         * Menggambar matriks QR Code Error Correction Level 'H' + Logo Instansi di tengah
+         */
+        async function drawQrWithLogoOnContext(ctx, urlText, x, y, size, options = {}) {
+            const qrColor = options.qrColor || "#1e3a8a";
+            const logoSrc = options.logoSrc || null;
+            const logoSizeRatio = parseFloat(options.logoSizeRatio || 0.22);
+            const logoShape = options.logoShape || "rounded";
+
+            // Buat Matriks QR dengan Error Correction Level 'H' (30% pemulihan data)
+            const qr = qrcode(0, 'H');
+            qr.addData(urlText);
+            qr.make();
+
+            const moduleCount = qr.getModuleCount();
+            const quietZone = 2; // Margin modul putih di sekeliling QR
+            const totalModules = moduleCount + quietZone * 2;
+            const cellSize = size / totalModules;
+
+            // Latar putih QR
+            ctx.save();
+            drawRoundedRect(ctx, x, y, size, size, 16);
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+
+            // Hitung zona aman di tengah jika ada logo agar modul di bawah logo bersih
+            const logoBoxSize = logoSrc ? size * logoSizeRatio : 0;
+            const padAroundLogo = logoSrc ? Math.max(6, size * 0.022) : 0;
+            const clearBoxSize = logoBoxSize + padAroundLogo * 2;
+            const cx = x + size / 2;
+            const cy = y + size / 2;
+
+            // Gambar setiap modul QR
+            ctx.fillStyle = qrColor;
+            for (let row = 0; row < moduleCount; row++) {
+                for (let col = 0; col < moduleCount; col++) {
+                    if (!qr.isDark(row, col)) continue;
+
+                    const mx = x + (col + quietZone) * cellSize;
+                    const my = y + (row + quietZone) * cellSize;
+                    const mCenterX = mx + cellSize / 2;
+                    const mCenterY = my + cellSize / 2;
+
+                    // Jangan timpa finder pattern (3 sudut utama QR)
+                    const isFinder =
+                        (row < 7 && col < 7) ||
+                        (row < 7 && col >= moduleCount - 7) ||
+                        (row >= moduleCount - 7 && col < 7);
+
+                    if (!isFinder && logoSrc) {
+                        if (logoShape === "circle") {
+                            const dist = Math.hypot(mCenterX - cx, mCenterY - cy);
+                            if (dist < clearBoxSize / 2) continue;
+                        } else {
+                            if (
+                                Math.abs(mCenterX - cx) < clearBoxSize / 2 &&
+                                Math.abs(mCenterY - cy) < clearBoxSize / 2
+                            ) {
+                                continue;
+                            }
+                        }
+                    }
+
+                    // Gambar titik modul dengan sedikit pembulatan modern pada finder/modul
+                    ctx.fillRect(
+                        Math.floor(mx),
+                        Math.floor(my),
+                        Math.ceil(cellSize),
+                        Math.ceil(cellSize)
+                    );
+                }
+            }
+
+            // Gambar Bingkai & Logo Tengah
+            if (logoSrc) {
+                const logoImg = await loadImageElement(logoSrc);
+                if (logoImg) {
+                    const bx = cx - clearBoxSize / 2;
+                    const by = cy - clearBoxSize / 2;
+
+                    ctx.save();
+                    ctx.shadowColor = "rgba(15, 23, 42, 0.14)";
+                    ctx.shadowBlur = 10;
+                    ctx.shadowOffsetY = 2;
+
+                    if (logoShape === "circle") {
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, clearBoxSize / 2, 0, Math.PI * 2);
+                        ctx.closePath();
+                    } else {
+                        drawRoundedRect(ctx, bx, by, clearBoxSize, clearBoxSize, clearBoxSize * 0.24);
+                    }
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fill();
+                    ctx.lineWidth = Math.max(2, size * 0.008);
+                    ctx.strokeStyle = qrColor;
+                    ctx.stroke();
+                    ctx.restore();
+
+                    // Clip dan gambar logo tepat di tengah
+                    const lx = cx - logoBoxSize / 2;
+                    const ly = cy - logoBoxSize / 2;
+                    ctx.save();
+                    if (logoShape === "circle") {
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, logoBoxSize / 2, 0, Math.PI * 2);
+                        ctx.closePath();
+                    } else {
+                        drawRoundedRect(ctx, lx, ly, logoBoxSize, logoBoxSize, logoBoxSize * 0.2);
+                    }
+                    ctx.clip();
+                    ctx.drawImage(logoImg, lx, ly, logoBoxSize, logoBoxSize);
+                    ctx.restore();
+                }
+            }
+
+            ctx.restore();
+        }
+
+        /**
+         * Render Output Lengkap ke Canvas:
+         * - mode 'qronly': Persegi QR + Logo resolusi tinggi (640x640)
+         * - mode 'card'  : Kartu Stiker TTD Elektronik Resmi Lengkap (880x380)
+         */
+        async function renderSignatureStickerCanvas(canvas, letter, config) {
+            const urlText = buildLetterWebLink(letter.id);
+            const logoSrc = getEffectiveLogoSrc(config);
+            const qrColor = config.qrColor || "#1e3a8a";
+            const ctx = canvas.getContext("2d");
+
+            if (config.mode === "qronly") {
+                const dim = 640;
+                canvas.width = dim;
+                canvas.height = dim;
+                ctx.clearRect(0, 0, dim, dim);
+
+                drawRoundedRect(ctx, 4, 4, dim - 8, dim - 8, 28);
+                ctx.fillStyle = "#ffffff";
+                ctx.fill();
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = "#e2e8f0";
+                ctx.stroke();
+
+                await drawQrWithLogoOnContext(ctx, urlText, 26, 26, dim - 52, {
+                    qrColor,
+                    logoSrc,
+                    logoSizeRatio: config.logoSizeRatio,
+                    logoShape: config.logoShape
+                });
+                return;
+            }
+
+            // Mode 'card': Kartu Stiker Tanda Tangan Elektronik Resmi
+            const W = 900;
+            const H = 380;
+            canvas.width = W;
+            canvas.height = H;
+            ctx.clearRect(0, 0, W, H);
+
+            // Background kartu putih + border resmi
+            drawRoundedRect(ctx, 6, 6, W - 12, H - 12, 26);
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = qrColor;
+            ctx.stroke();
+
+            // Strip aksen kiri
+            ctx.save();
+            drawRoundedRect(ctx, 6, 6, W - 12, H - 12, 26);
+            ctx.clip();
+            ctx.fillStyle = qrColor;
+            ctx.fillRect(6, 6, 18, H - 12);
+            ctx.restore();
+
+            // Kotak QR di sisi kiri
+            const qrSize = 308;
+            const qrX = 44;
+            const qrY = (H - qrSize) / 2;
+
+            drawRoundedRect(ctx, qrX - 6, qrY - 6, qrSize + 12, qrSize + 12, 20);
+            ctx.fillStyle = "#f8fafc";
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.stroke();
+
+            await drawQrWithLogoOnContext(ctx, urlText, qrX, qrY, qrSize, {
+                qrColor,
+                logoSrc,
+                logoSizeRatio: config.logoSizeRatio,
+                logoShape: config.logoShape
+            });
+
+            // Garis pemisah vertikal
+            ctx.beginPath();
+            ctx.moveTo(380, 40);
+            ctx.lineTo(380, H - 40);
+            ctx.strokeStyle = "#e2e8f0";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Sisi Kanan: Informasi Tanda Tangan Elektronik & Logo Kecil Header
+            const rightX = 408;
+            const maxTextW = W - rightX - 38;
+
+            // Badge Header Label
+            drawRoundedRect(ctx, rightX, 42, maxTextW, 38, 10);
+            ctx.fillStyle = qrColor;
+            ctx.fill();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 15px Inter, sans-serif";
+            const headerLabel = (config.customLabel || "DITANDATANGANI SECARA ELEKTRONIK").toUpperCase();
+            ctx.fillText(headerLabel.substring(0, 42), rightX + 14, 66);
+
+            // Jabatan Penandatangan
+            ctx.fillStyle = "#475569";
+            ctx.font = "600 18px Inter, sans-serif";
+            const jabatanLines = wrapCanvasText(ctx, letter.jabatanPenandatangan || "Pejabat Penandatangan", maxTextW);
+            let curY = 114;
+            jabatanLines.slice(0, 2).forEach(line => {
+                ctx.fillText(line, rightX, curY);
+                curY += 25;
+            });
+
+            // Nama Penandatangan (Tebal Utama)
+            curY += 14;
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "800 25px Inter, sans-serif";
+            const namaLines = wrapCanvasText(ctx, letter.namaPenandatangan || "-", maxTextW);
+            namaLines.slice(0, 2).forEach(line => {
+                ctx.fillText(line, rightX, curY);
+                curY += 31;
+            });
+
+            // Metadata Nomor Surat & ID Verifikasi
+            const footerStartY = 266;
+            ctx.fillStyle = "#64748b";
+            ctx.font = "500 15px Inter, sans-serif";
+            ctx.fillText(`No. Surat : ${(letter.nomor || "-").substring(0, 38)}`, rightX, footerStartY);
+            ctx.fillText(`Tanggal   : ${formatTanggalIndo(letter.tanggalSurat)}`, rightX, footerStartY + 24);
+
+            // Petunjuk Pindai QR
+            ctx.fillStyle = qrColor;
+            ctx.font = "bold 13px Inter, sans-serif";
+            ctx.fillText(`Pindai QR Code untuk buka & verifikasi surat asli (${letter.id})`, rightX, H - 36);
+        }
+
+        // Render thumbnail mini QR + Logo pada setiap kartu di daftar arsip
+        async function renderMiniQrThumbnails() {
+            const canvases = document.querySelectorAll("canvas[data-mini-qr-id]");
+            for (const c of canvases) {
+                const id = c.getAttribute("data-mini-qr-id");
+                const letter = lettersList.find(x => x.id === id);
+                if (!letter) continue;
+                c.width = 150;
+                c.height = 150;
+                const ctx = c.getContext("2d");
+                await drawQrWithLogoOnContext(ctx, buildLetterWebLink(letter.id), 0, 0, 150, {
+                    qrColor: letter.qrColor || "#1e3a8a",
+                    logoSrc: getEffectiveLogoSrc(letter),
+                    logoSizeRatio: letter.logoSizeRatio || 0.22,
+                    logoShape: letter.logoShape || "rounded"
+                });
+            }
+        }
+
+        // ----------------------------------------------------------------------
+        // 5. INISIALISASI FIREBASE & SINKRONISASI DATA
+        // ----------------------------------------------------------------------
+        function populatePresetThumbnails() {
+            document.getElementById("thumbPresetInstansi").src = PRESET_LOGOS.instansi;
+            document.getElementById("thumbPresetVerified").src = PRESET_LOGOS.verified;
+            document.getElementById("thumbPresetSeal").src = PRESET_LOGOS.seal;
+
+            document.getElementById("studioThumbInstansi").src = PRESET_LOGOS.instansi;
+            document.getElementById("studioThumbVerified").src = PRESET_LOGOS.verified;
+            document.getElementById("studioThumbSeal").src = PRESET_LOGOS.seal;
+
+            // Default tanggal hari ini
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById("tanggalSurat").value = today;
+        }
+
+        async function initSystem() {
+            populatePresetThumbnails();
+            lucide.createIcons();
+
+            const statusDot = document.getElementById("statusDot");
+            const statusText = document.getElementById("statusText");
+
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    onAuthStateChanged(auth, (user) => {
+                        currentUser = user;
+                        if (user) {
+                            useCloudFirestore = true;
+                            statusDot.className = "w-2 h-2 rounded-full bg-emerald-500";
+                            statusText.textContent = "Cloud Aktif";
+                            document.getElementById("footerUserId").textContent = `Sesi Pengguna: ${user.uid}`;
+                            subscribeToLetters();
+                            checkQueryParamViewer();
+                        }
+                    });
+                } else {
+                    throw new Error("Mode penyimpanan lokal IndexedDB");
+                }
+            } catch (err) {
+                console.warn("Menggunakan penyimpanan IndexedDB Lokal:", err.message);
+                useCloudFirestore = false;
+                statusDot.className = "w-2 h-2 rounded-full bg-blue-500";
+                statusText.textContent = "Penyimpanan Lokal Aktif";
+                await loadOfflineLetters();
+                checkQueryParamViewer();
+            }
+        }
+
+        function subscribeToLetters() {
+            if (!currentUser || !db) return;
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'arsip_surat_qr');
+
+            onSnapshot(colRef, (snapshot) => {
+                const items = [];
+                snapshot.forEach((docSnap) => {
+                    items.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                lettersList = items;
+                updateStatsAndRender();
+            }, (error) => {
+                console.error("Firestore Snapshot Error:", error);
+                showToast("Gagal sinkronisasi Cloud, menggunakan penyimpanan lokal.", "error");
+            });
+        }
+
+        async function loadOfflineLetters() {
+            const items = await getAllOfflineMetadata();
+            items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            lettersList = items;
+            updateStatsAndRender();
+        }
+
+        // ----------------------------------------------------------------------
+        // 6. FORM UPLOAD SURAT & PEMILIHAN LOGO TENGAH QR
+        // ----------------------------------------------------------------------
+        const dropzone = document.getElementById("dropzone");
+        const fileInput = document.getElementById("fileInput");
+
+        dropzone.addEventListener("click", (e) => {
+            if (e.target.closest("#removeSelectedFile")) return;
+            fileInput.click();
+        });
+
+        dropzone.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            dropzone.classList.add("dropzone-active");
+        });
+
+        dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dropzone-active"));
+
+        dropzone.addEventListener("drop", (e) => {
+            e.preventDefault();
+            dropzone.classList.remove("dropzone-active");
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                handleFileSelection(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener("change", (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                handleFileSelection(e.target.files[0]);
+            }
+        });
+
+        document.getElementById("removeSelectedFile").addEventListener("click", (e) => {
+            e.stopPropagation();
+            clearSelectedFile();
+        });
+
+        function handleFileSelection(file) {
+            if (file.size > MAX_TOTAL_FILE_BYTES) {
+                showToast("Ukuran file melebihi batas maksimal 25 MB.", "error");
+                return;
+            }
+            selectedFile = file;
+            document.getElementById("selectedFileName").textContent = file.name;
+            document.getElementById("selectedFileSize").textContent = `${formatBytes(file.size)} • ${detectMimeType(file.name, file.type)}`;
+
+            const judulInput = document.getElementById("judulSurat");
+            if (!judulInput.value.trim()) {
+                const clean = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
+                judulInput.value = clean.charAt(0).toUpperCase() + clean.slice(1);
+            }
+
+            const hint = document.getElementById("storageModeHint");
+            if (file.size <= MAX_FIRESTORE_RAW_BYTES && useCloudFirestore) {
+                hint.innerHTML = `<i data-lucide="cloud" class="w-3.5 h-3.5 text-emerald-600"></i><span class="text-emerald-700 font-medium">Tersimpan penuh di Cloud beserta QR & Logo</span>`;
+            } else {
+                hint.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5 text-amber-600"></i><span class="text-amber-700 font-medium">File besar (${formatBytes(file.size)}): File via IndexedDB + Metadata QR di Cloud</span>`;
+            }
+
+            document.getElementById("dropzoneEmpty").classList.add("hidden");
+            document.getElementById("dropzoneSelected").classList.remove("hidden");
+            lucide.createIcons({ nodes: [hint] });
+        }
+
+        function clearSelectedFile() {
+            selectedFile = null;
+            fileInput.value = "";
+            document.getElementById("dropzoneSelected").classList.add("hidden");
+            document.getElementById("dropzoneEmpty").classList.remove("hidden");
+        }
+
+        // Pilihan Preset Logo di Form Upload
+        document.getElementById("formPresetSelector").addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-preset]");
+            if (!btn) return;
+            formLogoPreset = btn.getAttribute("data-preset");
+            formCustomLogoDataUrl = null;
+            updateFormLogoUI();
+        });
+
+        // Upload Logo Instansi Kustom di Form Upload
+        document.getElementById("formLogoInput").addEventListener("change", async (e) => {
+            if (!e.target.files || !e.target.files[0]) return;
+            try {
+                formCustomLogoDataUrl = await resizeLogoImageFile(e.target.files[0]);
+                formLogoPreset = "custom";
+                updateFormLogoUI();
+                showToast("Logo instansi berhasil dimuat ke tengah QR!", "success");
+            } catch {
+                showToast("Gagal memproses gambar logo.", "error");
+            }
+        });
+
+        function updateFormLogoUI() {
+            document.querySelectorAll("#formPresetSelector .preset-btn").forEach(b => {
+                const isSelected = b.getAttribute("data-preset") === formLogoPreset;
+                b.className = isSelected
+                    ? "preset-btn p-2 rounded-xl border-2 border-blue-600 bg-blue-50/60 flex flex-col items-center gap-1 text-center transition"
+                    : "preset-btn p-2 rounded-xl border border-slate-200 hover:border-slate-300 bg-white flex flex-col items-center gap-1 text-center transition";
+            });
+
+            const previewBox = document.getElementById("formCustomLogoPreviewBox");
+            const label = document.getElementById("formLogoStatusLabel");
+            const names = {
+                instansi: "Preset: Lambang Instansi Resmi",
+                verified: "Preset: Perisai Verifikasi Sah",
+                seal: "Preset: Segel Dokumen Resmi",
+                none: "Tanpa Logo Tengah",
+                custom: "Logo Instansi Kustom Aktif"
+            };
+            label.textContent = names[formLogoPreset] || names.instansi;
+
+            const src = formLogoPreset === "custom" ? formCustomLogoDataUrl : PRESET_LOGOS[formLogoPreset];
+            if (src) {
+                previewBox.innerHTML = `<img src="${src}" alt="Logo" class="w-7 h-7 object-contain">`;
+            } else {
+                previewBox.innerHTML = `<i data-lucide="ban" class="w-4 h-4 text-slate-400"></i>`;
+                lucide.createIcons({ nodes: [previewBox] });
+            }
+        }
+
+        // Submit Form Upload Surat
+        document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            if (!selectedFile) {
+                showToast("Silakan pilih atau tarik file dokumen surat terlebih dahulu.", "error");
+                return;
+            }
+
+            const judul = document.getElementById("judulSurat").value.trim();
+            const nomor = document.getElementById("nomorSurat").value.trim();
+            const tanggalSurat = document.getElementById("tanggalSurat").value;
+            const kategori = document.getElementById("kategoriSurat").value;
+            const namaPenandatangan = document.getElementById("namaPenandatangan").value.trim();
+            const jabatanPenandatangan = document.getElementById("jabatanPenandatangan").value.trim();
+            const qrColor = document.getElementById("formQrColor").value;
+            const logoShape = document.getElementById("formLogoShape").value;
+
+            const btnSubmit = document.getElementById("btnSubmitUpload");
+            const progressBox = document.getElementById("uploadProgressBox");
+            const progressBar = document.getElementById("uploadProgressBar");
+            const progressPercent = document.getElementById("uploadProgressPercent");
+            const progressText = document.getElementById("uploadProgressText");
+
+            btnSubmit.disabled = true;
+            progressBox.classList.remove("hidden");
+            progressBar.style.width = "30%";
+            progressPercent.textContent = "30%";
+            progressText.textContent = "Memproses dokumen & tanda tangan QR...";
+
+            try {
+                const letterId = "TTE-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+                const mimeType = detectMimeType(selectedFile.name, selectedFile.type);
+                const canStoreInCloud = useCloudFirestore && selectedFile.size <= MAX_FIRESTORE_RAW_BYTES;
+
+                let base64Data = null;
+                let storageType = "local_idb";
+
+                progressBar.style.width = "65%";
+                progressPercent.textContent = "65%";
+
+                if (canStoreInCloud) {
+                    base64Data = await fileToDataURL(selectedFile);
+                    storageType = "cloud";
+                } else {
+                    await saveBlobToIndexedDB(letterId, selectedFile, selectedFile.name, mimeType);
+                    storageType = "local_idb";
+                }
+
+                const letterDoc = {
+                    id: letterId,
+                    judul,
+                    nomor,
+                    tanggalSurat,
+                    kategori,
+                    namaPenandatangan,
+                    jabatanPenandatangan,
+                    fileName: selectedFile.name,
+                    fileSize: selectedFile.size,
+                    fileType: mimeType,
+                    storageType,
+                    fileData: base64Data,
+                    // Konfigurasi QR + Logo
+                    logoPreset: formLogoPreset,
+                    customLogoData: formLogoPreset === "custom" ? formCustomLogoDataUrl : null,
+                    logoSizeRatio: 0.22,
+                    logoShape,
+                    qrColor,
+                    customLabel: "DITANDATANGANI SECARA ELEKTRONIK",
+                    createdAt: Date.now(),
+                    uploadedBy: currentUser ? currentUser.uid : "local-user"
+                };
+
+                progressBar.style.width = "90%";
+                progressPercent.textContent = "90%";
+
+                if (useCloudFirestore && currentUser) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'arsip_surat_qr', letterId), letterDoc);
+                } else {
+                    await saveOfflineMetadata(letterDoc);
+                    await loadOfflineLetters();
+                }
+
+                progressBar.style.width = "100%";
+                progressPercent.textContent = "100%";
+                showToast("Surat & QR Tanda Tangan Berlogo berhasil diterbitkan!", "success");
+
+                // Reset form & buka Studio QR otomatis agar pengguna langsung melihat hasilnya
+                document.getElementById("uploadForm").reset();
+                document.getElementById("tanggalSurat").value = new Date().toISOString().split('T')[0];
+                clearSelectedFile();
+                formLogoPreset = "instansi";
+                formCustomLogoDataUrl = null;
+                updateFormLogoUI();
+
+                openQrStudioModal(letterDoc);
+            } catch (err) {
+                console.error("Upload Error:", err);
+                showToast("Gagal menyimpan dokumen surat.", "error");
+            } finally {
+                setTimeout(() => {
+                    progressBox.classList.add("hidden");
+                    progressBar.style.width = "0%";
+                    btnSubmit.disabled = false;
+                }, 500);
+            }
+        });
+
+        // ----------------------------------------------------------------------
+        // 7. FITUR "MUAT CONTOH SURAT + LOGO" (PDF VALID OTOMATIS + LOGO KUSTOM)
+        // ----------------------------------------------------------------------
+        function generateValidSamplePdfBlob(nomor, perihal, penandatangan, jabatan) {
+            // Membuat dokumen PDF 1.4 murni yang valid agar langsung tampil pada PDF viewer browser
+            const lines = [
+                "PEMERINTAH PROVINSI JAWA BARAT",
+                "DINAS KOMUNIKASI DAN INFORMATIKA",
+                "Jl. Tamansari No. 55, Bandung - Jawa Barat",
+                "------------------------------------------------------------------------",
+                "SURAT KEPUTUSAN KEPALA DINAS",
+                `Nomor : ${nomor}`,
+                `Perihal : ${perihal}`,
+                "------------------------------------------------------------------------",
+                "",
+                "Menimbang :",
+                "a. Bahwa dalam rangka percepatan layanan administrasi pemerintahan berbasis",
+                "   elektronik, diperlukan sistem E-Arsip dan Tanda Tangan QR Barcode Resmi;",
+                "b. Bahwa dokumen surat yang dilengkapi QR Code berlogo instansi memudahkan",
+                "   masyarakat dan pegawai melakukan verifikasi keaslian surat secara daring.",
+                "",
+                "MEMUTUSKAN :",
+                "Menetapkan pemberlakuan Sistem E-Arsip & Tanda Tangan QR Barcode Digital",
+                "terhitung mulai tanggal 1 Januari 2027 di seluruh unit kerja.",
+                "",
+                "Ditetapkan di : Bandung",
+                "Pada Tanggal  : 01 Januari 2027",
+                "",
+                jabatan,
+                "[Ditandatangani Secara Elektronik - QR Code + Logo Terlampir]",
+                penandatangan
+            ];
+
+            const escapePdf = (s) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+            let stream = "BT\n/F1 11 Tf\n54 760 Td\n16 TL\n";
+            lines.forEach((ln, idx) => {
+                if (idx === 0) stream += `(${escapePdf(ln)}) Tj\n`;
+                else stream += `T* (${escapePdf(ln)}) Tj\n`;
+            });
+            stream += "\nET";
+
+            const objects = [
+                "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+                "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+                "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n",
+                "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+                `5 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`
+            ];
+
+            let pdf = "%PDF-1.4\n";
+            const offsets = [0];
+            for (const obj of objects) {
+                offsets.push(pdf.length);
+                pdf += obj;
+            }
+            const xrefPos = pdf.length;
+            pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+            for (let i = 1; i < offsets.length; i++) {
+                pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+            }
+            pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+
+            return new Blob([pdf], { type: "application/pdf" });
+        }
+
+        document.getElementById("btnLoadSampleTop").addEventListener("click", async () => {
+            const nomor = "005/SK-DISKOMINFO/I/2027";
+            const judul = "Penetapan Implementasi Tanda Tangan QR Barcode Berlogo Instansi Tahun 2027";
+            const nama = "Dr. Ir. H. Rahmat Hidayat, M.T.";
+            const jabatan = "Kepala Dinas Komunikasi dan Informatika";
+
+            const pdfBlob = generateValidSamplePdfBlob(nomor, judul, nama, jabatan);
+            const sampleFile = new File([pdfBlob], "SK-Implementasi-QR-Barcode-2027.pdf", { type: "application/pdf" });
+            const base64Data = await fileToDataURL(sampleFile);
+            const letterId = "TTE-SAMPLE-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+
+            const sampleDoc = {
+                id: letterId,
+                judul,
+                nomor,
+                tanggalSurat: "2027-01-01",
+                kategori: "Surat Keputusan",
+                namaPenandatangan: nama,
+                jabatanPenandatangan: jabatan,
+                fileName: sampleFile.name,
+                fileSize: sampleFile.size,
+                fileType: "application/pdf",
+                storageType: useCloudFirestore ? "cloud" : "local_idb",
+                fileData: useCloudFirestore ? base64Data : null,
+                logoPreset: "instansi",
+                customLogoData: null,
+                logoSizeRatio: 0.22,
+                logoShape: "rounded",
+                qrColor: "#1e3a8a",
+                customLabel: "DITANDATANGANI SECARA ELEKTRONIK",
+                createdAt: Date.now(),
+                uploadedBy: currentUser ? currentUser.uid : "local-user"
+            };
+
+            try {
+                if (useCloudFirestore && currentUser) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'arsip_surat_qr', letterId), sampleDoc);
+                } else {
+                    await saveBlobToIndexedDB(letterId, sampleFile, sampleFile.name, "application/pdf");
+                    await saveOfflineMetadata(sampleDoc);
+                    await loadOfflineLetters();
+                }
+                showToast("Contoh Surat PDF & QR Tanda Tangan Berlogo berhasil dibuat!", "success");
+                openQrStudioModal(sampleDoc);
+            } catch (err) {
+                console.error(err);
+                showToast("Gagal memuat contoh surat.", "error");
+            }
+        });
+
+        // ----------------------------------------------------------------------
+        // 8. RENDER DAFTAR ARSIP SURAT, PENCARIAN & STATISTIK
+        // ----------------------------------------------------------------------
+        document.getElementById("searchInput").addEventListener("input", updateStatsAndRender);
+        document.getElementById("filterKategori").addEventListener("change", updateStatsAndRender);
+
+        function getCategoryStyle(kat) {
+            const map = {
+                "Surat Keputusan": "bg-purple-50 text-purple-700 border-purple-200",
+                "Surat Tugas": "bg-indigo-50 text-indigo-700 border-indigo-200",
+                "Surat Edaran": "bg-amber-50 text-amber-700 border-amber-200",
+                "Surat Undangan": "bg-blue-50 text-blue-700 border-blue-200",
+                "Surat Keterangan": "bg-emerald-50 text-emerald-700 border-emerald-200",
+                "Umum": "bg-slate-100 text-slate-700 border-slate-200"
+            };
+            return map[kat] || map["Umum"];
+        }
+
+        function updateStatsAndRender() {
+            document.getElementById("statTotal").textContent = lettersList.length;
+            document.getElementById("statSigned").textContent = lettersList.length;
+            document.getElementById("statSkTugas").textContent = lettersList.filter(
+                x => x.kategori === "Surat Keputusan" || x.kategori === "Surat Tugas"
+            ).length;
+            const totalSize = lettersList.reduce((sum, item) => sum + (item.fileSize || 0), 0);
+            document.getElementById("statSize").textContent = formatBytes(totalSize);
+
+            const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
+            const katFilter = document.getElementById("filterKategori").value;
+
+            const filtered = lettersList.filter(item => {
+                const matchKat = katFilter === "Semua" || item.kategori === katFilter;
+                const matchKey = !keyword ||
+                    (item.judul && item.judul.toLowerCase().includes(keyword)) ||
+                    (item.nomor && item.nomor.toLowerCase().includes(keyword)) ||
+                    (item.namaPenandatangan && item.namaPenandatangan.toLowerCase().includes(keyword)) ||
+                    (item.fileName && item.fileName.toLowerCase().includes(keyword));
+                return matchKat && matchKey;
+            });
+
+            const container = document.getElementById("lettersContainer");
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+                        <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="qr-code" class="w-7 h-7"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-900">
+                            ${lettersList.length === 0 ? "Belum Ada Arsip Surat & QR Tanda Tangan" : "Dokumen Tidak Ditemukan"}
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto">
+                            ${lettersList.length === 0
+                                ? "Unggah dokumen surat melalui formulir di sebelah kiri, atau klik tombol 'Muat Contoh Surat + Logo' di kanan atas untuk mencoba instan."
+                                : "Tidak ada surat yang cocok dengan kata kunci atau filter kategori saat ini."}
+                        </p>
+                    </div>
+                `;
+                lucide.createIcons({ nodes: [container] });
+                return;
+            }
+
+            container.innerHTML = filtered.map(letter => {
+                const catBadge = getCategoryStyle(letter.kategori);
+                const webLink = buildLetterWebLink(letter.id);
+
+                return `
+                <article class="bg-white rounded-2xl border border-slate-200 hover:border-blue-300 shadow-sm hover:shadow-md transition p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row items-start gap-4">
+                        <!-- Thumbnail QR Code + Logo Interaktif (Klik untuk buka Studio QR) -->
+                        <button type="button" data-action="qr-studio" data-id="${escapeHtml(letter.id)}"
+                            class="group relative p-2 rounded-2xl bg-slate-50 border border-slate-200 hover:border-blue-500 shrink-0 self-center sm:self-start transition shadow-sm"
+                            title="Klik untuk Kustomisasi & Download QR + Logo">
+                            <canvas data-mini-qr-id="${escapeHtml(letter.id)}" class="w-24 h-24 rounded-xl bg-white"></canvas>
+                            <span class="mt-1.5 flex items-center justify-center gap-1 text-[10px] font-bold text-blue-700 group-hover:underline">
+                                <i data-lucide="sparkles" class="w-3 h-3"></i>
+                                <span>Unduh QR</span>
+                            </span>
+                        </button>
+
+                        <!-- Detail Utama Surat & Penandatangan -->
+                        <div class="flex-1 min-w-0 space-y-2 w-full">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${catBadge}">
+                                        ${escapeHtml(letter.kategori)}
+                                    </span>
+                                    <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        <i data-lucide="shield-check" class="w-3 h-3"></i> TTD QR Berlogo Aktif
+                                    </span>
+                                </div>
+                                <button type="button" data-action="delete" data-id="${escapeHtml(letter.id)}"
+                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Arsip">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <div>
+                                <h3 class="font-bold text-slate-900 text-sm sm:text-base leading-snug">${escapeHtml(letter.judul)}</h3>
+                                <p class="text-xs font-mono text-slate-600 mt-0.5">Nomor: <strong>${escapeHtml(letter.nomor || '-')}</strong> &bull; Tgl: ${escapeHtml(formatTanggalIndo(letter.tanggalSurat))}</p>
+                            </div>
+
+                            <!-- Info Penandatangan -->
+                            <div class="bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <i data-lucide="user-check" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+                                    <div class="truncate">
+                                        <span class="font-bold text-slate-800">${escapeHtml(letter.namaPenandatangan || '-')}</span>
+                                        <span class="text-slate-500"> &mdash; ${escapeHtml(letter.jabatanPenandatangan || '-')}</span>
+                                    </div>
+                                </div>
+                                <span class="text-[11px] text-slate-500 truncate">${escapeHtml(letter.fileName)} (${formatBytes(letter.fileSize)})</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bar Link Barcode Tanda Tangan ke Halaman Web Pembuka Surat -->
+                    <div class="bg-blue-50/50 rounded-xl p-2.5 border border-blue-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <div class="flex items-center gap-2 flex-1 min-w-0 px-1">
+                            <i data-lucide="qr-code" class="w-4 h-4 text-blue-600 shrink-0"></i>
+                            <span class="text-[11px] font-bold text-slate-600 shrink-0">Link QR Surat:</span>
+                            <input type="text" readonly value="${escapeHtml(webLink)}"
+                                class="w-full bg-transparent text-xs font-mono text-slate-700 focus:outline-none truncate">
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" data-action="copy-link" data-id="${escapeHtml(letter.id)}"
+                                class="flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center justify-center gap-1 transition">
+                                <i data-lucide="copy" class="w-3.5 h-3.5 text-blue-600"></i>
+                                <span>Salin</span>
+                            </button>
+                            <button type="button" data-action="open-verify" data-id="${escapeHtml(letter.id)}"
+                                class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+                                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                                <span>Buka Web Surat</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Aksi Bawah -->
+                    <div class="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                        <button type="button" data-action="qr-studio" data-id="${escapeHtml(letter.id)}"
+                            class="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="qr-code" class="w-4 h-4"></i>
+                            <span>Kustomisasi / Unduh QR + Logo</span>
+                        </button>
+                        <button type="button" data-action="preview" data-id="${escapeHtml(letter.id)}"
+                            class="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="eye" class="w-4 h-4 text-blue-600"></i>
+                            <span>Preview File</span>
+                        </button>
+                        <button type="button" data-action="download" data-id="${escapeHtml(letter.id)}"
+                            class="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Download Surat</span>
+                        </button>
+                    </div>
+                </article>
+                `;
+            }).join("");
+
+            lucide.createIcons({ nodes: [container] });
+            renderMiniQrThumbnails();
+        }
+
+        // Event Delegation Kartu Arsip
+        document.getElementById("lettersContainer").addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-action]");
+            if (!btn) return;
+            const action = btn.getAttribute("data-action");
+            const id = btn.getAttribute("data-id");
+            const letter = lettersList.find(x => x.id === id);
+            if (!letter) return;
+
+            if (action === "qr-studio") openQrStudioModal(letter);
+            else if (action === "preview") openPreviewModal(letter);
+            else if (action === "download") downloadLetterFile(letter);
+            else if (action === "copy-link") copyToClipboard(buildLetterWebLink(letter.id));
+            else if (action === "open-verify") enterDedicatedViewer(letter.id, true);
+            else if (action === "delete") openDeleteConfirmation(letter);
+        });
+
+        // ----------------------------------------------------------------------
+        // 9. STUDIO QR CODE TANDA TANGAN + LOGO (KUSTOMISASI, PNG & CETAK)
+        // ----------------------------------------------------------------------
+        async function openQrStudioModal(letter) {
+            activeStudioLetter = letter;
+            studioConfig = {
+                mode: "card",
+                logoPreset: letter.logoPreset || "instansi",
+                customLogoData: letter.customLogoData || null,
+                logoSizeRatio: letter.logoSizeRatio || 0.22,
+                logoShape: letter.logoShape || "rounded",
+                qrColor: letter.qrColor || "#1e3a8a",
+                customLabel: letter.customLabel || "DITANDATANGANI SECARA ELEKTRONIK"
+            };
+
+            document.getElementById("qrModalSubtitle").textContent = `${letter.judul} (${letter.nomor || letter.id})`;
+            document.getElementById("qrStudioLinkInput").value = buildLetterWebLink(letter.id);
+            document.getElementById("studioLogoSize").value = String(studioConfig.logoSizeRatio);
+            document.getElementById("studioLogoShape").value = studioConfig.logoShape;
+            document.getElementById("studioQrColor").value = studioConfig.qrColor;
+            document.getElementById("studioCustomLabel").value = studioConfig.customLabel;
+
+            syncStudioModeButtons();
+            const modal = document.getElementById("qrStudioModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+
+            await refreshStudioCanvas();
+        }
+
+        function syncStudioModeButtons() {
+            const btnCard = document.getElementById("modeBtnCard");
+            const btnQr = document.getElementById("modeBtnQrOnly");
+            const labelGroup = document.getElementById("studioLabelGroup");
+
+            if (studioConfig.mode === "card") {
+                btnCard.className = "px-3 py-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-800 text-xs font-bold flex items-center justify-center gap-1.5 transition";
+                btnQr.className = "px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition";
+                labelGroup.classList.remove("hidden");
+            } else {
+                btnQr.className = "px-3 py-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-800 text-xs font-bold flex items-center justify-center gap-1.5 transition";
+                btnCard.className = "px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition";
+                labelGroup.classList.add("hidden");
+            }
+        }
+
+        async function refreshStudioCanvas() {
+            if (!activeStudioLetter) return;
+            const canvas = document.getElementById("qrStudioCanvas");
+            await renderSignatureStickerCanvas(canvas, activeStudioLetter, studioConfig);
+        }
+
+        document.getElementById("modeBtnCard").addEventListener("click", () => {
+            studioConfig.mode = "card";
+            syncStudioModeButtons();
+            refreshStudioCanvas();
+        });
+
+        document.getElementById("modeBtnQrOnly").addEventListener("click", () => {
+            studioConfig.mode = "qronly";
+            syncStudioModeButtons();
+            refreshStudioCanvas();
+        });
+
+        document.getElementById("studioPresetContainer").addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-studio-preset]");
+            if (!btn) return;
+            studioConfig.logoPreset = btn.getAttribute("data-studio-preset");
+            if (studioConfig.logoPreset !== "custom") {
+                studioConfig.customLogoData = null;
+            }
+            refreshStudioCanvas();
+        });
+
+        document.getElementById("studioLogoUpload").addEventListener("change", async (e) => {
+            if (!e.target.files || !e.target.files[0]) return;
+            try {
+                studioConfig.customLogoData = await resizeLogoImageFile(e.target.files[0]);
+                studioConfig.logoPreset = "custom";
+                await refreshStudioCanvas();
+                showToast("Logo tengah QR diperbarui!", "success");
+            } catch {
+                showToast("Gagal membaca gambar logo.", "error");
+            }
+        });
+
+        document.getElementById("studioLogoSize").addEventListener("change", (e) => {
+            studioConfig.logoSizeRatio = parseFloat(e.target.value);
+            refreshStudioCanvas();
+        });
+
+        document.getElementById("studioLogoShape").addEventListener("change", (e) => {
+            studioConfig.logoShape = e.target.value;
+            refreshStudioCanvas();
+        });
+
+        document.getElementById("studioQrColor").addEventListener("change", (e) => {
+            studioConfig.qrColor = e.target.value;
+            refreshStudioCanvas();
+        });
+
+        document.getElementById("studioCustomLabel").addEventListener("input", (e) => {
+            studioConfig.customLabel = e.target.value;
+            refreshStudioCanvas();
+        });
+
+        document.getElementById("qrStudioCopyLinkBtn").addEventListener("click", () => {
+            copyToClipboard(document.getElementById("qrStudioLinkInput").value);
+        });
+
+        // Download PNG Stiker / QR Berlogo Resolusi Tinggi
+        document.getElementById("btnDownloadQrPng").addEventListener("click", () => {
+            if (!activeStudioLetter) return;
+            const canvas = document.getElementById("qrStudioCanvas");
+            const dataUrl = canvas.toDataURL("image/png");
+            const a = document.createElement("a");
+            const suffix = studioConfig.mode === "card" ? "Stiker-TTD-QR" : "QR-Logo";
+            a.href = dataUrl;
+            a.download = `${suffix}-${activeStudioLetter.id}.png`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast("Gambar PNG QR Tanda Tangan berhasil diunduh!", "success");
+        });
+
+        // Cetak Stiker TTD
+        document.getElementById("btnPrintQrSticker").addEventListener("click", () => {
+            if (!activeStudioLetter) return;
+            const canvas = document.getElementById("qrStudioCanvas");
+            const imgData = canvas.toDataURL("image/png");
+            const printWin = window.open("", "_blank", "width=720,height=560");
+            if (!printWin) {
+                showToast("Pop-up cetak diblokir browser. Silakan gunakan tombol Download PNG.", "info");
+                return;
+            }
+            printWin.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Cetak Stiker QR Tanda Tangan - ${escapeHtml(activeStudioLetter.id)}</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; text-align: center; padding: 32px; color: #0f172a; }
+                        img { max-width: 460px; width: 100%; height: auto; border: 1px dashed #cbd5e1; padding: 10px; border-radius: 16px; }
+                        p { font-size: 12px; color: #64748b; margin-top: 14px; }
+                    </style>
+                </head>
+                <body>
+                    <img src="${imgData}" alt="QR TTD" onload="window.print();" />
+                    <p>${escapeHtml(activeStudioLetter.judul)} &bull; No: ${escapeHtml(activeStudioLetter.nomor || '-')}</p>
+                </body>
+                </html>
+            `);
+            printWin.document.close();
+        });
+
+        // Simpan perubahan desain logo & warna QR ke dokumen surat
+        document.getElementById("btnSaveQrSettings").addEventListener("click", async () => {
+            if (!activeStudioLetter) return;
+            const updates = {
+                logoPreset: studioConfig.logoPreset,
+                customLogoData: studioConfig.logoPreset === "custom" ? studioConfig.customLogoData : null,
+                logoSizeRatio: studioConfig.logoSizeRatio,
+                logoShape: studioConfig.logoShape,
+                qrColor: studioConfig.qrColor,
+                customLabel: studioConfig.customLabel
+            };
+
+            try {
+                if (useCloudFirestore && currentUser) {
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'arsip_surat_qr', activeStudioLetter.id), updates);
+                } else {
+                    const updatedObj = { ...activeStudioLetter, ...updates };
+                    await saveOfflineMetadata(updatedObj);
+                    await loadOfflineLetters();
+                }
+                Object.assign(activeStudioLetter, updates);
+                showToast("Desain QR & Logo berhasil disimpan ke surat!", "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Gagal menyimpan perubahan desain QR.", "error");
+            }
+        });
+
+        // Simulasi Scan QR (Langsung menuju Halaman Verifikasi & Pembuka Surat)
+        document.getElementById("btnSimulateScanQr").addEventListener("click", () => {
+            if (!activeStudioLetter) return;
+            const id = activeStudioLetter.id;
+            closeQrModal();
+            enterDedicatedViewer(id, true);
+        });
+
+        function closeQrModal() {
+            const modal = document.getElementById("qrStudioModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        document.getElementById("closeQrStudioModal").addEventListener("click", closeQrModal);
+        document.getElementById("qrStudioModal").addEventListener("click", (e) => {
+            if (e.target.id === "qrStudioModal") closeQrModal();
+        });
+
+        // ----------------------------------------------------------------------
+        // 10. PREVIEW FILE SURAT, DOWNLOAD & HAPUS
+        // ----------------------------------------------------------------------
+        async function renderDocumentElement(letter, blob) {
+            const mime = (letter.fileType || "").toLowerCase();
+            const ext = (letter.fileName.split('.').pop() || '').toLowerCase();
+
+            if (!blob) {
+                return `
+                    <div class="bg-white text-slate-800 rounded-2xl p-8 max-w-md text-center shadow-md border border-slate-200">
+                        <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                        </div>
+                        <h4 class="font-bold text-base">File Lokal Berukuran Besar</h4>
+                        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                            Sertifikat tanda tangan elektronik valid, namun file fisik (${formatBytes(letter.fileSize)}) disimpan pada IndexedDB browser perangkat pengunggah.
+                        </p>
+                    </div>
+                `;
+            }
+
+            const blobUrl = URL.createObjectURL(blob);
+            activeObjectUrls.push(blobUrl);
+
+            if (mime.includes("pdf") || ext === "pdf") {
+                return `
+                    <object data="${blobUrl}" type="application/pdf" class="w-full h-full min-h-[68vh] rounded-xl bg-white border border-slate-200 shadow-inner">
+                        <iframe src="${blobUrl}" class="w-full h-full min-h-[68vh] rounded-xl border-0"></iframe>
+                    </object>
+                `;
+            }
+
+            if (mime.startsWith("image/") || ["jpg", "jpeg", "png", "webp"].includes(ext)) {
+                return `
+                    <div class="max-h-full overflow-auto flex items-center justify-center p-2">
+                        <img src="${blobUrl}" alt="${escapeHtml(letter.judul)}" class="max-w-full max-h-[72vh] object-contain rounded-xl shadow-lg bg-white" />
+                    </div>
+                `;
+            }
+
+            if (mime.includes("text/plain") || ext === "txt") {
+                const textContent = await blob.text();
+                return `
+                    <div class="w-full max-w-3xl bg-white text-slate-800 rounded-2xl shadow-md border border-slate-200 p-6 sm:p-8 self-start mx-auto">
+                        <pre class="whitespace-pre-wrap font-mono text-xs sm:text-sm leading-relaxed text-slate-800">${escapeHtml(textContent)}</pre>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="bg-white text-slate-800 rounded-2xl p-8 max-w-md w-full text-center shadow-md border border-slate-200">
+                    <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="file-text" class="w-7 h-7"></i>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-mono text-xs font-bold uppercase">${escapeHtml(ext || 'DOKUMEN')}</span>
+                    <h4 class="font-bold text-base text-slate-900 mt-3">${escapeHtml(letter.fileName)}</h4>
+                    <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                        Dokumen format <strong>.${escapeHtml(ext)}</strong> siap diunduh. Klik tombol <strong>Download</strong> untuk membuka file asli di perangkat Anda.
+                    </p>
+                </div>
+            `;
+        }
+
+        async function openPreviewModal(letter) {
+            cleanupObjectUrls();
+            const modal = document.getElementById("previewModal");
+            const contentBox = document.getElementById("modalPreviewContent");
+
+            document.getElementById("modalTitle").textContent = letter.judul;
+            document.getElementById("modalSubtitle").textContent = `No: ${letter.nomor || '-'} • Penandatangan: ${letter.namaPenandatangan || '-'} • ${letter.fileName}`;
+
+            contentBox.innerHTML = `
+                <div class="text-center text-slate-500">
+                    <div class="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+                    <p class="text-xs">Memuat pratinjau surat...</p>
+                </div>
+            `;
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+
+            document.getElementById("modalDownloadBtn").onclick = () => downloadLetterFile(letter);
+            document.getElementById("modalVerifyPageBtn").onclick = () => {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+                enterDedicatedViewer(letter.id, true);
+            };
+
+            const blob = await resolveLetterBlob(letter);
+            contentBox.innerHTML = await renderDocumentElement(letter, blob);
+            lucide.createIcons({ nodes: [contentBox] });
+        }
+
+        document.getElementById("closePreviewModal").addEventListener("click", () => {
+            const modal = document.getElementById("previewModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+            cleanupObjectUrls();
+        });
+
+        async function downloadLetterFile(letter) {
+            try {
+                const blob = await resolveLetterBlob(letter);
+                if (!blob) {
+                    showToast("File fisik tidak ditemukan di penyimpanan lokal perangkat ini.", "error");
+                    return;
+                }
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = letter.fileName || `Surat-${letter.id}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 3000);
+                showToast(`Mengunduh "${letter.fileName}"...`, "success");
+            } catch {
+                showToast("Gagal mengunduh file surat.", "error");
+            }
+        }
+
+        function openDeleteConfirmation(letter) {
+            pendingDeleteId = letter.id;
+            document.getElementById("deleteModalDesc").textContent =
+                `Arsip surat "${letter.judul}" (No: ${letter.nomor || '-'}) beserta link verifikasi QR tanda tangannya akan dihapus permanen.`;
+            const modal = document.getElementById("deleteModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        document.getElementById("cancelDeleteBtn").addEventListener("click", () => {
+            pendingDeleteId = null;
+            const modal = document.getElementById("deleteModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        });
+
+        document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
+            if (!pendingDeleteId) return;
+            const id = pendingDeleteId;
+            pendingDeleteId = null;
+
+            const modal = document.getElementById("deleteModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+
+            try {
+                if (useCloudFirestore && currentUser) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'arsip_surat_qr', id));
+                } else {
+                    await deleteOfflineMetadata(id);
+                    await loadOfflineLetters();
+                }
+                await deleteBlobFromIndexedDB(id);
+                showToast("Arsip surat & QR tanda tangan telah dihapus.", "info");
+            } catch {
+                showToast("Gagal menghapus arsip surat.", "error");
+            }
+        });
+
+        // ----------------------------------------------------------------------
+        // 11. HALAMAN VERIFIKASI & PEMBUKA SURAT RESMI (?surat=<id>)
+        // ----------------------------------------------------------------------
+        async function checkQueryParamViewer() {
+            const params = new URLSearchParams(window.location.search);
+            const suratId = params.get("surat");
+            if (suratId) {
+                await enterDedicatedViewer(suratId, false);
+            }
+        }
+
+        async function enterDedicatedViewer(suratId, pushHistory = false) {
+            cleanupObjectUrls();
+            if (pushHistory) {
+                try {
+                    window.history.pushState({}, "", `?surat=${encodeURIComponent(suratId)}`);
+                } catch {
+                    // Abaikan jika dibatasi sandbox iframe
+                }
+            }
+
+            document.getElementById("mainApp").classList.add("hidden");
+            const viewer = document.getElementById("dedicatedViewer");
+            viewer.classList.remove("hidden");
+            viewer.classList.add("flex");
+
+            document.getElementById("viewerHeaderId").textContent = `ID Verifikasi: ${suratId}`;
+            const certCard = document.getElementById("viewerCertificateCard");
+            const docSection = document.getElementById("viewerDocumentSection");
+            const viewerBody = document.getElementById("viewerBody");
+
+            certCard.innerHTML = `
+                <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-sm">
+                    <div class="w-9 h-9 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                    <p class="text-sm font-medium text-slate-600">Memverifikasi tanda tangan elektronik & keaslian dokumen...</p>
+                </div>
+            `;
+            docSection.classList.add("hidden");
+
+            let letter = lettersList.find(x => x.id === suratId);
+            if (!letter && useCloudFirestore && currentUser) {
+                try {
+                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'arsip_surat_qr', suratId));
+                    if (snap.exists()) letter = { id: snap.id, ...snap.data() };
+                } catch (err) {
+                    console.error(err);
+                }
+            } else if (!letter) {
+                const allOffline = await getAllOfflineMetadata();
+                letter = allOffline.find(x => x.id === suratId);
+            }
+
+            if (!letter) {
+                certCard.innerHTML = `
+                    <div class="bg-white rounded-2xl border-2 border-rose-200 p-8 max-w-xl mx-auto text-center shadow-sm">
+                        <div class="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+                            <i data-lucide="shield-alert" class="w-8 h-8"></i>
+                        </div>
+                        <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-bold uppercase">QR Tidak Terdaftar / Dokumen Tidak Ditemukan</span>
+                        <h2 class="text-xl font-extrabold text-slate-900 mt-3">Data Surat Tidak Ditemukan</h2>
+                        <p class="text-sm text-slate-500 mt-2">
+                            Kode dokumen <code class="font-mono text-rose-600 font-bold">${escapeHtml(suratId)}</code> tidak terdaftar di dalam basis data atau arsip telah dicabut.
+                        </p>
+                    </div>
+                `;
+                lucide.createIcons({ nodes: [certCard] });
+                return;
+            }
+
+            const logoSrc = getEffectiveLogoSrc(letter) || PRESET_LOGOS.instansi;
+
+            // Render Sertifikat Verifikasi Resmi Lengkap dengan Logo Instansi & QR Berlogo
+            certCard.innerHTML = `
+                <div class="bg-white rounded-2xl border border-emerald-200 shadow-md overflow-hidden">
+                    <!-- Banner Status Valid -->
+                    <div class="bg-gradient-to-r from-emerald-600 to-teal-700 px-5 sm:px-6 py-4 text-white flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
+                                <i data-lucide="badge-check" class="w-6 h-6 text-emerald-100"></i>
+                            </div>
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-100">Status Verifikasi QR Barcode</span>
+                                <h2 class="text-base sm:text-lg font-extrabold">Dokumen Terverifikasi & Tanda Tangan Elektronik Sah</h2>
+                            </div>
+                        </div>
+                        <span class="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-mono font-semibold">
+                            Terbit: ${escapeHtml(formatTanggalIndo(letter.createdAt))}
+                        </span>
+                    </div>
+
+                    <!-- Rincian Metadata Surat, Logo Instansi, dan QR Berlogo -->
+                    <div class="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                        <div class="lg:col-span-8 space-y-4">
+                            <div class="flex items-start gap-3.5">
+                                <img src="${logoSrc}" alt="Logo Instansi" class="w-14 h-14 rounded-2xl object-contain border border-slate-200 p-1.5 bg-slate-50 shrink-0">
+                                <div>
+                                    <span class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 mb-1">
+                                        ${escapeHtml(letter.kategori)}
+                                    </span>
+                                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">${escapeHtml(letter.judul)}</h3>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80 text-xs sm:text-sm">
+                                <div>
+                                    <p class="text-xs text-slate-500 font-medium">Nomor Surat Resmi</p>
+                                    <p class="font-bold text-slate-900 font-mono mt-0.5">${escapeHtml(letter.nomor || '-')}</p>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-slate-500 font-medium">Tanggal Surat</p>
+                                    <p class="font-bold text-slate-900 mt-0.5">${escapeHtml(formatTanggalIndo(letter.tanggalSurat))}</p>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-slate-500 font-medium">Ditandatangani Oleh</p>
+                                    <p class="font-bold text-emerald-800 mt-0.5">${escapeHtml(letter.namaPenandatangan || '-')}</p>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-slate-500 font-medium">Jabatan Penandatangan</p>
+                                    <p class="font-semibold text-slate-800 mt-0.5">${escapeHtml(letter.jabatanPenandatangan || '-')}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kartu QR Berlogo di Halaman Verifikasi -->
+                        <div class="lg:col-span-4 flex flex-col items-center justify-center bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                            <canvas id="verifyPageQrCanvas" class="w-36 h-36 rounded-xl bg-white shadow-sm border border-slate-200 p-1.5"></canvas>
+                            <p class="text-[11px] font-bold text-slate-700 mt-2 text-center">QR Code Tanda Tangan Resmi</p>
+                            <p class="text-[10px] font-mono text-slate-500">${escapeHtml(letter.id)}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons({ nodes: [certCard] });
+
+            // Gambar QR Berlogo di Halaman Verifikasi
+            const vCanvas = document.getElementById("verifyPageQrCanvas");
+            vCanvas.width = 220;
+            vCanvas.height = 220;
+            await drawQrWithLogoOnContext(vCanvas.getContext("2d"), buildLetterWebLink(letter.id), 0, 0, 220, {
+                qrColor: letter.qrColor || "#1e3a8a",
+                logoSrc: getEffectiveLogoSrc(letter),
+                logoSizeRatio: letter.logoSizeRatio || 0.22,
+                logoShape: letter.logoShape || "rounded"
+            });
+
+            // Tampilkan Dokumen Surat di bawah sertifikat
+            docSection.classList.remove("hidden");
+            document.getElementById("viewerFileMetaLabel").textContent = `(${letter.fileName} • ${formatBytes(letter.fileSize)})`;
+
+            const blob = await resolveLetterBlob(letter);
+            document.getElementById("viewerCopyLinkBtn").onclick = () => copyToClipboard(buildLetterWebLink(letter.id));
+            document.getElementById("viewerDownloadBtn").onclick = () => downloadLetterFile(letter);
+            document.getElementById("viewerOpenRawBtn").onclick = () => {
+                if (!blob) {
+                    showToast("File lokal tidak tersedia di perangkat ini.", "error");
+                    return;
+                }
+                const rawUrl = URL.createObjectURL(blob);
+                activeObjectUrls.push(rawUrl);
+                window.open(rawUrl, "_blank");
+            };
+
+            viewerBody.innerHTML = await renderDocumentElement(letter, blob);
+            lucide.createIcons({ nodes: [viewerBody] });
+        }
+
+        // Kembali ke Dashboard Arsip dari Halaman Verifikasi
+        document.getElementById("btnBackToDashboard").addEventListener("click", () => {
+            cleanupObjectUrls();
+            try {
+                window.history.pushState({}, "", window.location.pathname);
+            } catch {
+                // Abaikan jika dibatasi sandbox iframe
+            }
+            document.getElementById("dedicatedViewer").classList.add("hidden");
+            document.getElementById("dedicatedViewer").classList.remove("flex");
+            document.getElementById("mainApp").classList.remove("hidden");
+        });
+
+        window.addEventListener("DOMContentLoaded", initSystem);
+    </script>
+</body>
+</html>
